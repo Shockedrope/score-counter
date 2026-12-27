@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Score counter</title>
+<meta name="description" content="Keep score for card games, board games and backyard sports. Free, works offline, no sign-up.">
+<meta property="og:title" content="Score counter">
+<meta property="og:description" content="Keep score for any game, right on your phone.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17131c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Scores">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+@font-face{font-family:"Big Shoulders Display";font-weight:800;font-display:swap;src:url(fonts/shoulders-800.woff2)}
+@font-face{font-family:Figtree;font-weight:400;font-display:swap;src:url(fonts/figtree-400.woff2)}
+@font-face{font-family:Figtree;font-weight:600;font-display:swap;src:url(fonts/figtree-600.woff2)}
+@font-face{font-family:Figtree;font-weight:700;font-display:swap;src:url(fonts/figtree-700.woff2)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17131c);--ink:light-dark(#1d1822,#f6f2f8);--soft:light-dark(#625b69,#b9b0c0);--line:light-dark(#ddd7e1,#3a3342);--btn:light-dark(#1d1822,#f6f2f8);--on:light-dark(#fff,#1d1822);--bad:light-dark(#b3261e,#ff9c92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Big Shoulders Display",Impact,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:34px;overflow-wrap:anywhere}h2{font-size:28px}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;padding:0 16px;border:1.5px solid var(--line);border-radius:12px;background:none;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.go{background:var(--btn);color:var(--on);border-color:var(--btn);font-weight:700}
+.bad{color:var(--bad)}
+:focus-visible{outline:3px solid #2f7bff;outline-offset:2px}
+[hidden]{display:none!important}
+main{min-height:100%;display:flex;flex-direction:column}
+header,.pad{padding:14px 16px}
+header{display:flex;gap:10px;align-items:center;justify-content:space-between}
+header div:last-child{display:flex;gap:8px;flex:none}
+small{font-size:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.bands{display:grid;grid-template-columns:minmax(0,1fr);flex:1 0 auto;grid-auto-rows:minmax(84px,1fr)}
+.band{background:var(--c);color:var(--t);display:flex;align-items:center;gap:12px;padding:8px 16px}
+.band .who{flex:1;font-weight:700;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.band .who span{display:block;font-size:15px;font-weight:600}
+.band .num{font-size:clamp(56px,17vw,84px);font-variant-numeric:tabular-nums}
+.band button{width:56px;min-height:60px;padding:0;font-size:32px;line-height:1;border:2px solid currentColor;flex:none}
+.band input{flex:1;height:56px;border:0;border-bottom:2px solid currentColor;border-radius:0;background:none;font-size:22px;font-weight:700;padding:0 2px}
+.band input::placeholder{color:inherit;opacity:.8}
+.band .rm{width:48px;min-height:48px;font-size:24px;border:0}
+.band :focus-visible,.band input:focus-visible{outline-color:currentColor}
+.win{background:var(--btn);color:var(--on);display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px}
+.win button{border-color:currentColor;flex:none}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px))}
+.bar .go{flex:1}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.seg button{padding:6px 8px;line-height:1.2}
+.seg [aria-pressed=true],.bar [aria-pressed=true]{background:var(--btn);color:var(--on);border-color:var(--btn)}
+.opts{display:grid;gap:18px;padding:18px 16px 24px}
+.opts label,.opts p{display:block;font-weight:600;margin:0 0 6px}
+.field{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;background:none;padding:0 12px}
+@media(min-width:680px){.bands.play{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));grid-auto-rows:minmax(240px,1fr)}.play .band{flex-direction:column;justify-content:center;text-align:center}.play .who{flex:none}.play .num{font-size:120px;order:0}.opts{grid-template-columns:1fr 1fr}}
+.play .band .num{flex:none}
+dialog{border:0;border-radius:20px;padding:0;width:min(520px,calc(100vw - 24px));max-height:88dvh;overflow:auto;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px}
+.row{display:flex;gap:10px;align-items:center;padding:7px 16px;background:var(--c);color:var(--t)}
+.row label{flex:1;font-weight:700;overflow-wrap:anywhere}
+.row input{width:104px;height:50px;font-size:24px;font-weight:700;text-align:right;padding:0 10px;border:2px solid currentColor;border-radius:10px;background:none}
+.row button{width:50px;padding:0;border:2px solid currentColor}
+.row :focus-visible{outline-color:currentColor}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:16px}.acts .go{flex:1}
+.list{display:grid;gap:8px;padding:0 16px 16px}
+.list button{text-align:left;padding:10px 14px}.list small{display:block;font-weight:400}
+.scroll{overflow-x:auto;padding:0 0 16px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+thead th{max-width:120px;overflow:hidden;text-overflow:ellipsis}
+td button{min-height:44px;padding:0 12px}
+</style>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<script>
+{
+// [band, text]
+const COL=[['#d93a26','#fff'],['#ffc933','#1d1822'],['#1f56d6','#fff'],['#ff9fc2','#1d1822'],['#0a7468','#fff'],['#ff8b33','#1d1822'],['#6a3bbf','#fff'],['#8fd6f5','#1d1822'],['#2b2433','#fff'],['#c8e36b','#1d1822']];
+const MAX=10,$=i=>document.getElementById(i),app=$('app'),dlg=$('dlg');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const css=c=>{const [a,b]=COL[c%COL.length];return `--c:${a};--t:${b}`};
+const int=v=>Number.isFinite(+v)?Math.trunc(+v):0;
+const KEY='score-counter-v1';
+let games={},ui={view:'setup',gid:null,setup:null,draft:null,step:1},undo=[],note='',armed='',lock=null;
+
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({games,ui}))}catch{setNote('This browser is not saving scores. Keep this page open.')}};
+// Force saved data into the expected shape before using it.
+const clean=(id,d)=>({id,name:String(d.name||'Game').slice(0,60),low:!!d.low,tap:!!d.tap,target:d.target?int(d.target):null,done:!!d.done,created:int(d.created),updated:int(d.updated),
+  players:(Array.isArray(d.players)?d.players:[]).slice(0,MAX).map(p=>({id:String(p.id),name:String(p.name).slice(0,30),c:Math.abs(int(p.c))})),
+  rounds:(Array.isArray(d.rounds)?d.rounds:[]).map(r=>({s:Object.fromEntries(Object.entries(r?.s||{}).map(([k,v])=>[k,int(v)]))}))});
+const cur=()=>games[ui.gid];
+const total=(g,p)=>g.rounds.reduce((n,r)=>n+(r.s[p]||0),0);
+const stand=g=>{
+  const t=g.players.map(p=>total(g,p.id)),better=(a,b)=>g.low?a<b:a>b;
+  const place=t.map(x=>1+t.filter(y=>better(y,x)).length);
+  const over=g.rounds.length>0&&(g.done||(g.target&&t.some(x=>x>=g.target)));
+  return{t,place,over,top:g.players.filter((_,i)=>place[i]===1)};
+};
+const names=a=>a.map(p=>p.name).join(a.length>2?', ':' and ');
+const ord=n=>n+(['th','st','nd','rd'][n%100>10&&n%100<14?0:n%10]||'th');
+
+/* ---------- saving ---------- */
+function save(g){g.updated=Math.max(Date.now(),(g.updated||0)+1);games[g.id]=g;store()}
+function remove(id){delete games[id];store()}
+function setNote(t){note=t;const n=$('note');if(n){n.textContent=t;n.hidden=!t}}
+// Another open tab changed the scores: show them here too.
+addEventListener('storage',e=>{
+  if(e.key!==KEY||!e.newValue)return;
+  try{const o=JSON.parse(e.newValue).games;games={};for(const id in o)games[id]=clean(id,o[id])}catch{return}
+  undo=[];if(ui.view==='play'){cur()?render():home()}
+});
+// Keep the screen on during a game, where the phone allows it.
+async function awake(){
+  const on=ui.view==='play'&&!document.hidden;
+  try{if(on&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen');else if(!on&&lock){lock.release();lock=null}}catch{}
+}
+document.addEventListener('visibilitychange',awake);
+async function share(data){
+  try{
+    if(navigator.share)await navigator.share(data);
+    else{await navigator.clipboard.writeText([data.text,data.url].filter(Boolean).join('\n'));setNote('Copied. Paste it into a message.')}
+  }catch(e){if(e.name!=='AbortError')setNote('Sharing did not work here. Copy the address from your browser instead.')}
+}
+
+/* ---------- screens ---------- */
+const recent=()=>Object.values(games).sort((a,b)=>b.updated-a.updated);
+function blank(from){
+  from??=recent()[0];
+  return from?{id:null,name:from.name,low:from.low,tap:from.tap,target:from.target||'',players:from.players.map(p=>({...p}))}
+    :{id:null,name:'',low:false,tap:false,target:'',players:[0,1,2,3].map(c=>({id:uid(),name:'',c}))};
+}
+function go(view,o={}){Object.assign(ui,{view,draft:null},o);undo=[];if(dlg.open)dlg.close();store();render();scrollTo(0,0)}
+const home=()=>go('setup',{gid:null,setup:blank()});
+function render(){ui.view==='play'&&cur()?renderPlay():renderSetup();awake()}
+const noteHtml=()=>`<small class="pad" id="note" role="status" ${note?'':'hidden'}>${esc(note)}</small>`;
+const seg=(k,v,a,b)=>`<div class="seg"><button data-a="opt" data-k="${k}" data-v="" aria-pressed="${!v}">${a}</button><button data-a="opt" data-k="${k}" data-v="1" aria-pressed="${!!v}">${b}</button></div>`;
+
+function renderSetup(){
+  const s=ui.setup??=blank(),edit=!!s.id;
+  app.innerHTML=`<header><h1>${edit?'Edit game':'New game'}</h1><div>${edit?'<button data-a="back">Cancel</button>':Object.keys(games).length?'<button data-a="games">Saved games</button>':''}</div></header>
+  <div class="bands" style="flex:none">${s.players.map((p,i)=>`<div class="band" style="${css(p.c)}"><input id="p-${esc(p.id)}" data-p="${i}" maxlength="30" autocomplete="off" enterkeyhint="next" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(p.name)}">${s.players.length>1?`<button class="rm" data-a="rm" data-i="${i}" aria-label="Remove player ${i+1}">×</button>`:''}</div>`).join('')}</div>
+  <div class="pad"><button data-a="add" style="width:100%" ${s.players.length>=MAX?'disabled':''}>Add player</button>${edit?'<small>Removing a player also removes their scores.</small>':''}</div>
+  <div class="opts">
+   <div><p>Winner has the</p>${seg('low',s.low,'Highest score','Lowest score')}</div>
+   <div><p>Scoring</p>${seg('tap',s.tap,'Round by round','Tap + and −')}</div>
+   <div><label for="g-target">Game ends at (optional)</label><input class="field" id="g-target" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="No limit" value="${esc(s.target)}"></div>
+   <div><label for="g-name">Game name (optional)</label><input class="field" id="g-name" maxlength="60" autocomplete="off" placeholder="Game night" value="${esc(s.name)}"></div>
+  </div>${edit?'':'<div class="pad"><button data-a="shareApp" style="width:100%">Share this app</button></div>'}${noteHtml()}
+  <div class="bar" style="margin-top:auto"><button class="go" data-a="start">${edit?'Save changes':'Start game'}</button></div>`;
+}
+function renderPlay(){
+  const g=cur(),{t,place,over,top}=stand(g),any=g.rounds.length>0;
+  app.innerHTML=`<header><div><h1>${esc(g.name)}</h1><small>${g.low?'Lowest':'Highest'} score wins${g.target?`, ends at ${g.target}`:''}</small></div><div><button data-a="menu">Menu</button></div></header>
+  ${over?`<div class="win" role="status"><h2>${top.length>1?esc(names(top))+' tie':esc(top[0].name)+' wins'}</h2><button data-a="again">Play again</button></div>`:''}
+  <div class="bands play">${g.players.map((p,i)=>{
+    const n=esc(p.name),pl=any?ord(place[i])+(place.filter(x=>x===place[i]).length>1?', tied':''):'';
+    const who=`<div class="who">${n}<span>${pl}</span></div>`,num=`<div class="num">${String(t[i]).replace('-','−')}</div>`;
+    return `<div class="band" style="${css(p.c)}">${who}${g.tap?`<button data-a="tap" data-p="${esc(p.id)}" data-d="-1" aria-label="${n} minus ${ui.step}">−</button>${num}<button data-a="tap" data-p="${esc(p.id)}" data-d="1" aria-label="${n} plus ${ui.step}">+</button>`:num}</div>`}).join('')}</div>
+  ${noteHtml()}
+  <div class="bar"><button data-a="undo" ${undo.length?'':'disabled'}>Undo</button>${g.tap?`<div class="seg" style="flex:1" role="group" aria-label="Points per tap">${[1,5,10].map(n=>`<button data-a="step" data-n="${n}" aria-pressed="${ui.step===n}">±${n}</button>`).join('')}</div>`:`<button data-a="hist" ${any?'':'disabled'}>Rounds</button><button class="go" data-a="round">Score round ${g.rounds.length+1}</button>`}</div>`;
+}
+
+/* ---------- dialogs ---------- */
+function open(html){armed='';dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+const head=t=>`<div class="dh"><h2>${t}</h2><button data-a="close">Close</button></div>`;
+function roundDlg(i,vals){
+  const g=cur(),isNew=i>=g.rounds.length;
+  vals??=isNew?{}:Object.fromEntries(Object.entries(g.rounds[i].s).map(([k,v])=>[k,String(v)]));
+  ui.draft={i,vals};store();
+  open(`${head('Round '+(i+1))}<form id="rf" novalidate>${g.players.map((p,n)=>`<div class="row" style="${css(p.c)}"><label for="r-${esc(p.id)}">${esc(p.name)}</label><button type="button" data-a="sign" data-p="${esc(p.id)}" aria-label="Switch plus or minus for ${esc(p.name)}">+/−</button><input id="r-${esc(p.id)}" data-r="${esc(p.id)}" inputmode="numeric" maxlength="7" autocomplete="off" enterkeyhint="${n<g.players.length-1?'next':'done'}" placeholder="0" value="${esc(vals[p.id]??'')}"></div>`).join('')}
+  <p class="pad bad" id="rerr" role="alert" hidden style="margin:0">Use whole numbers only.</p>
+  <div class="acts">${isNew?'':`<button type="button" class="bad" data-a="delround" data-i="${i}">Delete round</button>`}<button class="go" type="submit">Save round</button></div></form>`);
+  dlg.querySelector('[data-r]')?.focus();
+}
+function saveRound(){
+  const g=cur(),{i,vals}=ui.draft,s={};let wrong=null;
+  for(const p of g.players){
+    const v=(vals[p.id]??'').trim().replace('−','-');
+    if(!/^[-+]?\d*$/.test(v)||/^[-+]$/.test(v))wrong??=p.id;else s[p.id]=v?+v:0;
+  }
+  if(wrong){$('rerr').hidden=false;return $('r-'+wrong).focus()}
+  change(()=>{g.rounds[Math.min(i,g.rounds.length)]={s}});dlg.close();
+}
+function change(fn){const g=cur();undo.push(JSON.stringify({r:g.rounds,d:g.done}));if(undo.length>100)undo.shift();fn();save(g);render()}
+function histDlg(){
+  const g=cur();
+  open(`${head('Rounds')}<div class="scroll"><table><thead><tr><th>Round</th>${g.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr></thead><tbody>${g.rounds.map((r,i)=>`<tr><td><button data-a="edit" data-i="${i}" aria-label="Edit round ${i+1}">${i+1} Edit</button></td>${g.players.map(p=>`<td>${r.s[p.id]||0}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><th>Total</th>${stand(g).t.map(x=>`<th>${x}</th>`).join('')}</tr></tfoot></table></div>`);
+}
+function menuDlg(){
+  const g=cur();
+  open(`${head('Menu')}<div class="list">${g.rounds.length?`<button data-a="shareScores">Share scores</button>`:''}<button data-a="setup">Edit players and rules</button>${g.rounds.length?`<button data-a="done">${g.done?'Keep playing':'Finish game now'}</button>`:''}<button data-a="again">Play again with the same players</button><button data-a="new">New game</button><button data-a="games">Saved games</button><button class="bad" data-a="del" data-id="${esc(g.id)}">Delete this game</button></div>`);
+}
+function gamesDlg(){
+  open(`${head('Saved games')}<div class="list">${recent().map(g=>{const {t,over,top}=stand(g);
+    return `<button data-a="load" data-id="${esc(g.id)}">${esc(g.name)}, ${new Date(g.created).toLocaleDateString(undefined,{month:'short',day:'numeric'})}<small>${over?esc(names(top))+(top.length>1?' tied':' won')+'. ':''}${g.players.map((p,i)=>esc(p.name)+' '+t[i]).join(', ')}</small></button>`}).join('')||'<p>No saved games yet.</p>'}</div>`);
+}
+function create(s){
+  const g={id:uid(),name:s.name.trim()||'Game night',low:s.low,tap:s.tap,target:int(s.target)>0?int(s.target):null,done:false,created:Date.now(),updated:0,players:s.players.map((p,i)=>({...p,name:p.name.trim()||'Player '+(i+1)})),rounds:[]};
+  save(g);go('play',{gid:g.id,setup:null});
+}
+// First tap asks, second tap acts.
+function confirmTap(b,key){if(armed===key)return true;armed=key;b.textContent='Tap again to delete';return false}
+
+const act={
+  add(){const s=ui.setup,used=s.players.map(p=>p.c);let c=COL.findIndex((_,i)=>!used.includes(i));const p={id:uid(),name:'',c:c<0?0:c};s.players.push(p);render();$('p-'+p.id).focus()},
+  rm(b){ui.setup.players.splice(+b.dataset.i,1);render()},
+  opt(b){ui.setup[b.dataset.k]=!!b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))},
+  start(){
+    const s=ui.setup,g=s.id&&games[s.id];if(!g)return create(s);
+    const n=s.players.map((p,i)=>({...p,name:p.name.trim()||'Player '+(i+1)})),ids=new Set(n.map(p=>p.id));
+    Object.assign(g,{name:s.name.trim()||'Game night',low:s.low,tap:s.tap,target:int(s.target)>0?int(s.target):null,players:n});
+    g.rounds.forEach(r=>{for(const k in r.s)if(!ids.has(k))delete r.s[k]});
+    save(g);go('play',{gid:g.id,setup:null});
+  },
+  back(){go('play',{gid:ui.setup.id,setup:null})},
+  tap(b){const p=b.dataset.p,d=b.dataset.d*ui.step,g=cur();
+    // Taps in a row for one player share an entry, so the record stays small.
+    change(()=>{const l=g.rounds.at(-1);if(l&&Object.keys(l.s).length===1&&p in l.s)l.s[p]+=d;else g.rounds.push({s:{[p]:d}})});
+    app.querySelector(`[data-a=tap][data-p="${CSS.escape(p)}"][data-d="${b.dataset.d}"]`)?.focus({preventScroll:true})},
+  step(b){ui.step=+b.dataset.n;store();render()},
+  undo(){const u=JSON.parse(undo.pop()),g=cur();g.rounds=u.r;g.done=u.d;save(g);render()},
+  round(){roundDlg(cur().rounds.length)},hist:histDlg,edit(b){roundDlg(+b.dataset.i)},
+  sign(b){const e=$('r-'+b.dataset.p),v=e.value.trim();e.value=/^[-−]/.test(v)?v.slice(1):'-'+v.replace(/^\+/,'');ui.draft.vals[b.dataset.p]=e.value;e.focus()},
+  delround(b){if(confirmTap(b,'round')){change(()=>cur().rounds.splice(+b.dataset.i,1));dlg.close()}},
+  shareApp(){share({title:'Score counter',text:'Keep score for any game on your phone:',url:location.origin+location.pathname})},
+  shareScores(){const g=cur(),{t,place,over,top}=stand(g);dlg.close();
+    share({text:[g.name+(over?': '+names(top)+(top.length>1?' tied':' won'):`${g.tap?' so far':', after '+g.rounds.length+(g.rounds.length>1?' rounds':' round')}`),...g.players.map((p,i)=>[place[i],p.name+': '+t[i]]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])].join('\n')})},
+  menu:menuDlg,games:gamesDlg,close(){dlg.close()},
+  setup(){const g=cur();go('setup',{setup:{id:g.id,name:g.name,low:g.low,tap:g.tap,target:g.target||'',players:g.players.map(p=>({...p}))}})},
+  done(){const g=cur();change(()=>{g.done=!g.done});dlg.close()},
+  again(){create(blank(cur()))},new(){go('setup',{setup:blank(cur()),gid:null})},
+  load(b){if(games[b.dataset.id])go('play',{gid:b.dataset.id,setup:null})},
+  del(b){if(confirmTap(b,'game')){remove(b.dataset.id);home()}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act[b.dataset.a](b)});
+document.addEventListener('input',e=>{
+  const t=e.target,s=ui.setup;
+  if(t.dataset.r){ui.draft.vals[t.dataset.r]=t.value;$('rerr').hidden=true}
+  else if(t.dataset.p)s.players[+t.dataset.p].name=t.value;
+  else if(t.id==='g-name')s.name=t.value;
+  else if(t.id==='g-target')t.value=s.target=t.value.replace(/\D/g,'');
+  store();
+});
+const next=t=>{const a=[...(t.dataset.r?dlg:app).querySelectorAll(t.dataset.r?'[data-r]':'[data-p]')],n=a[a.indexOf(t)+1];if(n)n.focus();else if(t.dataset.r)saveRound();else t.blur()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input')){e.preventDefault();e.target.dataset.r||e.target.dataset.p?next(e.target):e.target.blur()}});
+dlg.addEventListener('submit',e=>{e.preventDefault();saveRound()});
+dlg.addEventListener('close',()=>{ui.draft=null;store()});
+
+let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+for(const id in s.games||{})games[id]=clean(id,s.games[id]);
+Object.assign(ui,s.ui);
+if(ui.view==='play'&&!cur())ui.view='setup';
+const d=ui.draft;render();
+if(d&&ui.view==='play')roundDlg(d.i,d.vals);
+navigator.storage?.persist?.().catch(()=>{});
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+}
+</script></body></html>
